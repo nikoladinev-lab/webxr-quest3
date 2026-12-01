@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#050814" />
+  <meta name="description" content="WebXR Playground – Meta Quest 3: Interactive 3D futuristic laboratory demonstrating WebXR Device API, Three.js, dual Quest 3 controllers, raycasting, 6DoF grabbing, spawning, and optional hand tracking / AR passthrough." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050814'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%2300e5ff' stroke-width='4'/%3E%3Cpath d='M20 34l12-14 12 14-12 10z' fill='%23b84dff'/%3E%3C/svg%3E" />
+  <title>WebXR Playground – Meta Quest 3</title>
+
+  <link rel="stylesheet" href="./styles/main.css" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- WebGL / WebXR Canvas Host -->
+  <div id="canvas-container" aria-label="3D WebXR Laboratory Viewport"></div>
+
+  <!-- Compact Persistent HUD (visible when welcome overlay is collapsed or on desktop preview) -->
+  <header class="hud-topbar" id="hud-topbar">
+    <div class="hud-brand">
+      <span class="pulse-dot" id="hud-xr-dot" aria-hidden="true"></span>
+      <div>
+        <h1 class="hud-title">WebXR Playground</h1>
+        <p class="hud-subtitle" id="hud-status-text">Checking WebXR capabilities…</p>
+      </div>
+    </div>
+
+    <div class="hud-actions">
+      <button type="button" class="btn btn-primary" id="btn-enter-vr-hud" disabled>
+        Enter VR
+      </button>
+      <button type="button" class="btn btn-accent hidden" id="btn-enter-ar-hud" disabled title="Experimental Mixed Reality Passthrough">
+        Enter AR
+      </button>
+      <button type="button" class="btn btn-ghost" id="btn-toggle-overlay" aria-expanded="true" aria-controls="welcome-overlay">
+        Lab Info &amp; Guide
+      </button>
+    </div>
+  </header>
+
+  <!-- Desktop / Quick Interactive Bar -->
+  <aside class="desktop-toolbar" id="desktop-toolbar" aria-label="Quick Lab Controls">
+    <div class="toolbar-group">
+      <button type="button" class="btn btn-tool" id="btn-spawn" title="Spawn a new 3D shape (Shortcut: Space)">
+        + Spawn Shape
+      </button>
+      <button type="button" class="btn btn-tool" id="btn-color" title="Change color of selected shape (Shortcut: C)">
+        Cycle Color
+      </button>
+      <button type="button" class="btn btn-tool" id="btn-rotate" title="Rotate selected shape (Shortcut: R)">
+        Spin / Rotate
+      </button>
+      <button type="button" class="btn btn-tool" id="btn-reset" title="Reset laboratory objects">
+        Reset Lab
+      </button>
+    </div>
+    <div class="selection-readout" id="selection-readout" aria-live="polite">
+      Desktop: Click an object to select · Drag to orbit · Scroll to zoom
+    </div>
+  </aside>
+
+  <!-- Main Welcome & Diagnostics Overlay -->
+  <main class="overlay-backdrop" id="welcome-overlay" role="dialog" aria-labelledby="welcome-heading">
+    <section class="welcome-card">
+      <div class="card-header">
+        <div>
+          <span class="eyebrow">Meta Quest 3 · WebXR Device API</span>
+          <h2 id="welcome-heading">WELCOME TO WEBXR PLAYGROUND</h2>
+          <p class="lead">
+            A futuristic interactive 3D laboratory built with Three.js, WebGL2, and native WebXR—running directly inside the Meta Quest Browser with zero installation.
+          </p>
+        </div>
+        <button type="button" class="btn btn-icon" id="btn-close-overlay" aria-label="Minimize overlay to preview 3D lab">
+          ✕
+        </button>
+      </div>
+
+      <!-- Primary VR Entry & Compatibility Panel -->
+      <div class="xr-launch-bar">
+        <div class="xr-buttons">
+          <button type="button" class="btn btn-vr-hero" id="btn-enter-vr" disabled>
+            <span class="btn-vr-label">Checking WebXR…</span>
+          </button>
+          <button type="button" class="btn btn-ar-hero hidden" id="btn-enter-ar" disabled>
+            Enter AR Passthrough (Optional)
+          </button>
+          <button type="button" class="btn btn-secondary" id="btn-preview-desktop">
+            Explore 3D Lab on Desktop
+          </button>
+        </div>
+
+        <div class="compat-panel" id="compat-panel" aria-live="polite">
+          <div class="compat-header">
+            <span class="compat-badge" id="compat-badge">Probing…</span>
+            <span class="compat-summary" id="compat-summary">Inspecting browser WebXR support</span>
+          </div>
+          <ul class="compat-list" id="compat-list">
+            <li><span>Secure Context (HTTPS / localhost)</span><strong id="cap-https">—</strong></li>
+            <li><span>WebXR API (<code>navigator.xr</code>)</span><strong id="cap-xr">—</strong></li>
+            <li><span>Immersive VR (<code>immersive-vr</code>)</span><strong id="cap-vr">—</strong></li>
+            <li><span>Reference Spaces (<code>local-floor</code> / <code>bounded-floor</code>)</span><strong id="cap-refspace">—</strong></li>
+            <li><span>Optional Hand Tracking</span><strong id="cap-hands">—</strong></li>
+            <li><span>Optional AR Passthrough (<code>immersive-ar</code>)</span><strong id="cap-ar">—</strong></li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Two-Column Guide & Tech Details -->
+      <div class="info-grid">
+        <article class="info-box">
+          <h3>Quest 3 Controller &amp; Hand Controls</h3>
+          <ul class="guide-list">
+            <li><strong>Aim Raycast:</strong> Point either Meta Quest 3 controller (or pinch-aim with hands) at floating objects or the in-VR Lab Console.</li>
+            <li><strong>Trigger (Select):</strong> Press Trigger to select an object. Press Trigger on the selected object again—or tap <em>Cycle Color</em> / <strong>A / X</strong>—to change its color.</li>
+            <li><strong>Grip / Squeeze (Grab or Spawn):</strong> Hold Grip while pointing at an object to grab, move, and rotate it in 6DoF. Squeeze in empty space (or press <strong>B / Y</strong>) to spawn a new shape.</li>
+            <li><strong>Thumbstick:</strong> Push/pull distance (Y-axis) and rotate the active object smoothly (X-axis).</li>
+          </ul>
+        </article>
+
+        <article class="info-box">
+          <h3>Technologies Demonstrated</h3>
+          <ul class="tech-list">
+            <li><strong>WebXR Device API:</strong> <code>isSessionSupported()</code>, <code>requestSession('immersive-vr')</code>, <code>local-floor</code> &amp; optional <code>bounded-floor</code> reference spaces, session lifecycle &amp; clean exit.</li>
+            <li><strong>Dual Controllers &amp; Raycasting:</strong> <code>XRControllerModelFactory</code>, 6DoF grip attachment, live laser pointers, and XR Gamepad thumbstick/button polling.</li>
+            <li><strong>Three.js + WebGL2:</strong> Optimized 72–120Hz lab geometry, procedural glowing floor grid, soft key shadow, and dynamic PBR materials.</li>
+            <li><strong>Progressive Optional Features:</strong> Hand tracking (<code>XRHandModelFactory</code>) and Quest 3 AR passthrough probed safely without breaking VR.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
